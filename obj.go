@@ -920,58 +920,27 @@ func parseLine(p *objParser, o *Obj, line string, options *ObjParserOptions) (bo
 		face := line[2:]
 		f := strings.Fields(face)
 		size := len(f)
-		if size < 3 || size > 4 {
+		if size < 3 {
 			return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] size=%d", p.lineCount, face, size)
 		}
-		// triangle face: v0 v1 v2
-		// quad face:
-		// v0 v1 v2 v3 =>
-		// v0 v1 v2
-		// v2 v3 v0
-		savedIdxLen := len(o.Indices)
-		savedGroupCnt := p.currGroup.IndexCount
-		p.triangles++
-		if err := addVertex(p, o, f[0], options); err != nil {
-			o.Indices = o.Indices[:savedIdxLen]
-			p.currGroup.IndexCount = savedGroupCnt
-			p.triangles--
-			return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v0=[%s]: %v", p.lineCount, face, f[0], err)
-		}
-		if err := addVertex(p, o, f[1], options); err != nil {
-			o.Indices = o.Indices[:savedIdxLen]
-			p.currGroup.IndexCount = savedGroupCnt
-			p.triangles--
-			return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v1=[%s]: %v", p.lineCount, face, f[1], err)
-		}
-		if err := addVertex(p, o, f[2], options); err != nil {
-			o.Indices = o.Indices[:savedIdxLen]
-			p.currGroup.IndexCount = savedGroupCnt
-			p.triangles--
-			return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v2=[%s]: %v", p.lineCount, face, f[2], err)
-		}
-		if size > 3 {
-			// quad face
-			savedQuadIdxLen := len(o.Indices)
-			savedQuadGroupCnt := p.currGroup.IndexCount
+		// Triangulate as a fan while keeping the legacy quad index order.
+		for i := 1; i < size-1; i++ {
+			triangle := [3]int{0, i, i + 1}
+			if i > 1 {
+				triangle = [3]int{i, i + 1, 0}
+			}
+
+			savedIdxLen := len(o.Indices)
+			savedGroupCnt := p.currGroup.IndexCount
+			for _, vertexIndex := range triangle {
+				if err := addVertex(p, o, f[vertexIndex], options); err != nil {
+					o.Indices = o.Indices[:savedIdxLen]
+					p.currGroup.IndexCount = savedGroupCnt
+					return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v%d=[%s]: %v",
+						p.lineCount, face, vertexIndex, f[vertexIndex], err)
+				}
+			}
 			p.triangles++
-			if err := addVertex(p, o, f[2], options); err != nil {
-				o.Indices = o.Indices[:savedQuadIdxLen]
-				p.currGroup.IndexCount = savedQuadGroupCnt
-				p.triangles--
-				return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v2=[%s]: %v", p.lineCount, face, f[2], err)
-			}
-			if err := addVertex(p, o, f[3], options); err != nil {
-				o.Indices = o.Indices[:savedQuadIdxLen]
-				p.currGroup.IndexCount = savedQuadGroupCnt
-				p.triangles--
-				return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v3=[%s]: %v", p.lineCount, face, f[3], err)
-			}
-			if err := addVertex(p, o, f[0], options); err != nil {
-				o.Indices = o.Indices[:savedQuadIdxLen]
-				p.currGroup.IndexCount = savedQuadGroupCnt
-				p.triangles--
-				return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v0=[%s]: %v", p.lineCount, face, f[0], err)
-			}
 		}
 	case strings.HasPrefix(line, "v "):
 		p.vertLines++
