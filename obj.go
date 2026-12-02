@@ -810,8 +810,24 @@ func addVertex(p *objParser, o *Obj, index string, options *ObjParserOptions) er
 	}
 
 	vOffset := vi * 3
-	if vOffset+2 >= len(p.vertCoord) {
+	if vOffset < 0 || vOffset+2 >= len(p.vertCoord) {
 		return fmt.Errorf("err: line=%d invalid vertex index=[%s]", p.lineCount, ind[0])
+	}
+
+	var tOffset int
+	if tIndex != "" && hasTextureCoord {
+		tOffset = ti * 2
+		if tOffset < 0 || tOffset+1 >= len(p.textCoord) {
+			return fmt.Errorf("err: line=%d invalid texture index=[%s]", p.lineCount, ind[1])
+		}
+	}
+
+	var nOffset int
+	if !options.IgnoreNormals && nIndex != "" {
+		nOffset = ni * 3
+		if nOffset < 0 || nOffset+2 >= len(p.normCoord) {
+			return fmt.Errorf("err: line=%d invalid normal index=[%s]", p.lineCount, ind[2])
+		}
 	}
 
 	o.Coord = append(o.Coord, p.vertCoord[vOffset+0]) // x
@@ -819,20 +835,12 @@ func addVertex(p *objParser, o *Obj, index string, options *ObjParserOptions) er
 	o.Coord = append(o.Coord, p.vertCoord[vOffset+2]) // z
 
 	if tIndex != "" && hasTextureCoord {
-		tOffset := ti * 2
-
-		if tOffset+1 >= len(p.textCoord) {
-			return fmt.Errorf("err: line=%d invalid texture index=[%s]", p.lineCount, ind[1])
-		}
-
 		o.Coord = append(o.Coord, p.textCoord[tOffset+0]) // u
 		o.Coord = append(o.Coord, p.textCoord[tOffset+1]) // v
 		o.TextCoordFound = true
 	}
 
 	if !options.IgnoreNormals && nIndex != "" {
-		nOffset := ni * 3
-
 		o.Coord = append(o.Coord, p.normCoord[nOffset+0]) // x
 		o.Coord = append(o.Coord, p.normCoord[nOffset+1]) // y
 		o.Coord = append(o.Coord, p.normCoord[nOffset+2]) // z
@@ -920,26 +928,48 @@ func parseLine(p *objParser, o *Obj, line string, options *ObjParserOptions) (bo
 		// v0 v1 v2 v3 =>
 		// v0 v1 v2
 		// v2 v3 v0
+		savedIdxLen := len(o.Indices)
+		savedGroupCnt := p.currGroup.IndexCount
 		p.triangles++
 		if err := addVertex(p, o, f[0], options); err != nil {
+			o.Indices = o.Indices[:savedIdxLen]
+			p.currGroup.IndexCount = savedGroupCnt
+			p.triangles--
 			return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v0=[%s]: %v", p.lineCount, face, f[0], err)
 		}
 		if err := addVertex(p, o, f[1], options); err != nil {
+			o.Indices = o.Indices[:savedIdxLen]
+			p.currGroup.IndexCount = savedGroupCnt
+			p.triangles--
 			return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v1=[%s]: %v", p.lineCount, face, f[1], err)
 		}
 		if err := addVertex(p, o, f[2], options); err != nil {
+			o.Indices = o.Indices[:savedIdxLen]
+			p.currGroup.IndexCount = savedGroupCnt
+			p.triangles--
 			return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v2=[%s]: %v", p.lineCount, face, f[2], err)
 		}
 		if size > 3 {
 			// quad face
+			savedQuadIdxLen := len(o.Indices)
+			savedQuadGroupCnt := p.currGroup.IndexCount
 			p.triangles++
 			if err := addVertex(p, o, f[2], options); err != nil {
+				o.Indices = o.Indices[:savedQuadIdxLen]
+				p.currGroup.IndexCount = savedQuadGroupCnt
+				p.triangles--
 				return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v2=[%s]: %v", p.lineCount, face, f[2], err)
 			}
 			if err := addVertex(p, o, f[3], options); err != nil {
+				o.Indices = o.Indices[:savedQuadIdxLen]
+				p.currGroup.IndexCount = savedQuadGroupCnt
+				p.triangles--
 				return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v3=[%s]: %v", p.lineCount, face, f[3], err)
 			}
 			if err := addVertex(p, o, f[0], options); err != nil {
+				o.Indices = o.Indices[:savedQuadIdxLen]
+				p.currGroup.IndexCount = savedQuadGroupCnt
+				p.triangles--
 				return ErrNonFatal, fmt.Errorf("parseLine: line=%d bad face=[%s] index_v0=[%s]: %v", p.lineCount, face, f[0], err)
 			}
 		}
