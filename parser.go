@@ -42,18 +42,6 @@ func parseFloatVectorSpace(text string, size int) ([]float64, error) {
 	return parseFloatVectorFunc(text, size, unicode.IsSpace)
 }
 
-func parseFloatVectorComma(text string, size int) ([]float64, error) {
-	isComma := func(c rune) bool {
-		return c == ','
-	}
-
-	return parseFloatVectorFunc(text, size, isComma)
-}
-
 func parseFloatVector3Space(text string) ([]float64, error) {
 	return parseFloatVectorSpace(text, 3)
-}
-
-func parseFloatVector3Comma(text string) ([]float64, error) {
-	return parseFloatVectorComma(text, 3)
 }

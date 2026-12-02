@@ -32,12 +32,6 @@ func BenchmarkForwardVertex1(b *testing.B) {
 
 const LogStats = false
 
-func expectInt(t *testing.T, label string, want, got int) {
-	if want != got {
-		t.Errorf("%s: want=%d got=%d", label, want, got)
-	}
-}
-
 func sliceEqualInt(a, b []int) bool {
 	if len(a) != len(b) {
 		return false

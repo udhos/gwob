@@ -448,7 +448,7 @@ func (o *Obj) ToWriter(w io.Writer) error {
 
 	// write vertex data
 	strides := o.NumberOfElements()
-	for s := 0; s < strides; s++ {
+	for s := range strides {
 		stride := s * o.StrideSize / 4
 		v := stride + o.StrideOffsetPosition/4
 		fmt.Fprintf(w, "v %f %f %f\n", o.Coord[v], o.Coord[v+1], o.Coord[v+2])
@@ -780,7 +780,7 @@ func addVertex(p *objParser, o *Obj, index string, options *ObjParserOptions) er
 
 	var ti int
 	var tIndex string
-	hasTextureCoord := strings.Index(index, "//") == -1 && size > 1
+	hasTextureCoord := !strings.Contains(index, "//") && size > 1
 	if hasTextureCoord {
 		t, e := strconv.ParseInt(ind[1], 10, 32)
 		if e != nil {
